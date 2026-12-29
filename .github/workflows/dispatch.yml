@@ -1,45 +1,104 @@
 name: dispatch
+
 on:
   issues:
     types: [opened, edited, closed, reopened]
   issue_comment:
     types: [created, edited, deleted]
+
 permissions: {}
+
 concurrency:
-  group: issue-${{ github.event.issue.number }}
+  group: issue-${{ github.event.issue.number || github.run_id }}
   cancel-in-progress: false
+
 jobs:
   dispatch:
-    runs-on: ubuntu-latest
-    if: |
+    if: >-
       github.event_name == 'issues' ||
       (github.event_name == 'issue_comment' && github.event.issue.pull_request == null)
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
     steps:
-      - name: send payload
+      - name: Validate destination and send minimized payload
+        shell: bash
         env:
           DISPATCH_URL: ${{ secrets.DISPATCH_URL }}
+          DISPATCH_ALLOWED_HOST: ${{ secrets.DISPATCH_ALLOWED_HOST }}
           ST_GHES_TOKEN: ${{ secrets.ST_GHES_TOKEN }}
+          DELIVERY_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+          EVENT_NAME: ${{ github.event_name }}
+          REPOSITORY: ${{ github.repository }}
+          EVENT_PATH: ${{ github.event_path }}
         run: |
+          set -euo pipefail
+
+          python3 - <<'PY'
+          import os
+          from urllib.parse import urlsplit
+
+          raw_url = os.environ.get("DISPATCH_URL", "")
+          allowed_host = os.environ.get("DISPATCH_ALLOWED_HOST", "").strip().lower()
+          parsed = urlsplit(raw_url)
+
+          if not raw_url or not allowed_host:
+              raise SystemExit("DISPATCH_URL and DISPATCH_ALLOWED_HOST must be configured.")
+          if parsed.scheme != "https" or not parsed.hostname:
+              raise SystemExit("DISPATCH_URL must be an absolute HTTPS URL.")
+          if parsed.username or parsed.password or parsed.fragment:
+              raise SystemExit("DISPATCH_URL must not contain credentials or a fragment.")
+          if parsed.hostname.lower() != allowed_host:
+              raise SystemExit("DISPATCH_URL host does not match DISPATCH_ALLOWED_HOST.")
+          if parsed.port not in (None, 443):
+              raise SystemExit("DISPATCH_URL must use the standard HTTPS port.")
+          PY
+
+          if [[ -z "$ST_GHES_TOKEN" ]]; then
+            echo "ST_GHES_TOKEN is not configured." >&2
+            exit 1
+          fi
+
           jq -n \
-            --arg event_name "$GITHUB_EVENT_NAME" \
-            --arg repository "$GITHUB_REPOSITORY" \
-            --slurpfile event "$GITHUB_EVENT_PATH" \
+            --arg event_name "$EVENT_NAME" \
+            --arg repository "$REPOSITORY" \
+            --arg delivery_id "$DELIVERY_ID" \
+            --slurpfile event "$EVENT_PATH" \
             '{
               event_type: "external_issue_sync",
               client_payload: {
                 event_name: $event_name,
                 action: $event[0].action,
                 repository: $repository,
-                sender: $event[0].sender,
-                issue: $event[0].issue,
-                comment: $event[0].comment,
-                changes: $event[0].changes
+                delivery_id: $delivery_id,
+                issue: {
+                  id: $event[0].issue.id,
+                  number: $event[0].issue.number,
+                  title: $event[0].issue.title,
+                  body: $event[0].issue.body,
+                  html_url: $event[0].issue.html_url,
+                  state: $event[0].issue.state,
+                  labels: [$event[0].issue.labels[]?.name]
+                },
+                comment: (
+                  if $event[0].comment then {
+                    id: $event[0].comment.id,
+                    body: $event[0].comment.body,
+                    html_url: $event[0].comment.html_url
+                  } else null end
+                )
               }
             }' > payload.json
 
-          curl -sS --fail-with-body --retry 3 --retry-all-errors -L \
-            -X POST \
-            -H "Accept: application/vnd.github+json" \
-            -H "Authorization: token $ST_GHES_TOKEN" \
-            "$DISPATCH_URL" \
-            -d @payload.json
+          # The receiver must deduplicate delivery_id. Do not retry this POST.
+          curl --silent --show-error --fail-with-body \
+            --connect-timeout 5 --max-time 20 \
+            --request POST \
+            --header "Accept: application/json" \
+            --header "Content-Type: application/json" \
+            --header "Authorization: token $ST_GHES_TOKEN" \
+            --header "X-GitHub-Delivery: $DELIVERY_ID" \
+            --data-binary @payload.json \
+            --output response.json \
+            "$DISPATCH_URL"
+
+          echo "Issue event delivered successfully."

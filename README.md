@@ -34,6 +34,7 @@ SmartThings supports three integration types depending on the device characteris
 SmartThings Developer AI Skills can be used with AI assistants that support file system operations and custom skill loading.
 
 1. **Installation**
+
    Install the full SmartThings Developer AI Skills directory under `skills/` to your AI Assistant's skill directory.
 
    You can instruct your AI assistant to install the skills directly by pasting the following prompt:
@@ -141,47 +142,50 @@ This skill explains SmartThings device onboarding QR requirements across Matter,
 
 > **Skill**: `smartthings-app-to-app-linking-developer`
 
-This skill guides mobile app developers in implementing seamless App-to-App Account Linking between native Android/iOS applications and the SmartThings app, specifically for Cloud Connected (ST-Schema) integrations.
+This skill guides mobile app developers in implementing App-to-App Account Linking between native Android/iOS applications and the SmartThings app.
 
 **Key features**
-- Associated Domains and Digital Asset Links (`assetlinks.json` / AASA) validation and configurations
-- Native Android Manifest intent filters and Kotlin code templates for intent parsing and callback assembly
-- Xcode capabilities and Swift UserActivity delegate handling for iOS callback routing
-- Support instructions for new vs. already certified Schema Apps
-- Developer Mode setup and end-to-end device testing workflows
+- Android Digital Asset Links and iOS Associated Domains validation
+- Native Android and iOS link handling
+- Request validation, callback construction, and session-bound state handling
+- Schema App prerequisites and console configuration guidance
+- Failure-path and real-device testing guidance
 
 **Best fit**
-- Mobile application developers building native smart home apps for Android and iOS
-- Teams integrating ST-Schema apps looking to enable App-to-App account linking
+- Mobile application developers building native smart-home apps
+- Teams integrating eligible Cloud Connected (ST-Schema) apps with SmartThings account linking
 
 ---
 
 ## ⚠️ Limitations and Notes
 
-SmartThings Developer AI Skills provide development guidance and code generation support for SmartThings device integration. Before applying their output, verify the relevant content with the official SmartThings documentation, Developer Console, SmartThings CLI, and real-device testing.
-
----
+SmartThings Developer AI Skills provide development guidance and code generation support for SmartThings device integration. Before applying their output, verify the relevant content with the official SmartThings documentation, Developer Console, SmartThings CLI, and real-device testing. Treat generated code and repository guidance as drafts until tested in the target environment.
 
 ## 🤝 Contributing
 
 If you find a bug, have a suggestion for improvement, or encounter issues while using the skills, please **create an Issue** in this repository. Your feedback is highly appreciated and will help us improve the skills.
 
----
+## 🔐 Issue Dispatch Workflow
+
+The optional issue dispatch workflow forwards selected issue and comment data to a configured external HTTPS endpoint. Review the [workflow security and configuration guide](docs/issue-event-dispatch.md) before enabling it or changing its secrets and payload contract.
 
 ## 📁 Project Structure
 
 ```text
 wwst-skills/
-├── README.md                                        # README
-├── skills/                                              # Skills
-│   ├── smartthings-cloud-connected-developer/
-│   ├── smartthings-direct-connected-device-sdk-c-developer/
-│   ├── smartthings-device-onboarding-qr/
-│   ├── smartthings-hub-connected-developer/
-│   └── ...
+├── README.md
+├── docs/
+│   └── issue-event-dispatch.md
+├── .github/
+│   └── workflows/
+│       └── dispatch.yml
+└── skills/
+    ├── smartthings-cloud-connected-developer/
+    ├── smartthings-direct-connected-device-sdk-c-developer/
+    ├── smartthings-device-onboarding-qr/
+    ├── smartthings-hub-connected-developer/
+    └── smartthings-app-to-app-linking-developer/
 ```
-
----
 
 ## 🔗 Useful Links
 
