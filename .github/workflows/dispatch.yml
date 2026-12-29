@@ -26,7 +26,7 @@ jobs:
           DISPATCH_URL: ${{ secrets.DISPATCH_URL }}
           DISPATCH_ALLOWED_HOST: ${{ secrets.DISPATCH_ALLOWED_HOST }}
           ST_GHES_TOKEN: ${{ secrets.ST_GHES_TOKEN }}
-          DELIVERY_ID: ${{ github.event.delivery }}
+          DELIVERY_ID: ${{ github.run_id }}-${{ github.run_attempt }}
           EVENT_NAME: ${{ github.event_name }}
           REPOSITORY: ${{ github.repository }}
           EVENT_PATH: ${{ github.event_path }}
@@ -95,7 +95,7 @@ jobs:
             --request POST \
             --header "Accept: application/json" \
             --header "Content-Type: application/json" \
-            --header "Authorization: Bearer $ST_GHES_TOKEN" \
+            --header "Authorization: token $ST_GHES_TOKEN" \
             --header "X-GitHub-Delivery: $DELIVERY_ID" \
             --data-binary @payload.json \
             --output response.json \
