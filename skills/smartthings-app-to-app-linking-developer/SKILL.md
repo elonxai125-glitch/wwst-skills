@@ -1,81 +1,77 @@
 ---
 name: smartthings-app-to-app-linking-developer
-description: Guides developers through setting up and implementing SmartThings App-to-App Account Linking for Android and iOS mobile devices, specifically for Cloud Connected (ST-Schema) integrations. Enforces dynamic lookup of the official documentation as the source of truth.
+description: Guides developers through setting up and implementing SmartThings App-to-App Account Linking for Android and iOS mobile devices, specifically for Cloud Connected (ST-Schema) integrations. Requires verification against the live official documentation.
 metadata:
-  version: "2026-06-09"
+  version: "2026-12-28"
 ---
 
 # SmartThings App-to-App Account Linking Guide
 
-This skill helps developers implement seamless App-to-App Account Linking between their native mobile applications (Android/iOS) and the SmartThings app.
+This skill helps developers implement App-to-App Account Linking between their native Android/iOS application and the SmartThings app.
 
 > [!IMPORTANT]
-> - App-to-App Account Linking is supported exclusively for **Cloud Connected (ST-Schema)** integrations.
-> - **Prerequisite**: This is **optional, but recommended when applicable** — if the developer's native Android/iOS app can already authenticate the user (i.e., it can substitute for the browser-based OAuth login screen), implementing this is recommended for the smoother UX/higher onboarding completion it gives users. It requires a Schema App to already be registered in the SmartThings Developer Console (created via the **`smartthings-cloud-connected-developer`** skill's Step 4, `04-hosting-and-registration.md`). If the user has not registered a Schema App yet, direct them to that skill first and return here afterward.
-> - **Source of Truth Rule**: The AI agent **MUST** fetch and read the live content of `https://developer.smartthings.com/docs/devices/cloud-connected/app-to-app-linking` at the beginning of the task to retrieve the absolute source-of-truth code blocks, intent parsing logic, and regional redirect URIs.
+> - The current SmartThings documentation describes App-to-App Account Linking for Android and iOS and positions it as an optional flow. If the partner app is not installed, SmartThings falls back to browser-based account linking.
+> - This flow is for Cloud Connected (ST-Schema) integrations. Confirm the current product prerequisites in the live documentation before implementation.
+> - A Schema App must already exist for the integration. If it does not, use the `smartthings-cloud-connected-developer` skill first.
+> - **Source of truth:** Before giving implementation instructions or code, retrieve and read the current official guide: https://developer.smartthings.com/docs/devices/cloud-connected/app-to-app-linking. If it is unavailable, say so and do not present cached details as verified.
 
 ## Core Operating Principles
 
-1. **Source of Truth Dynamic Lookup**: Always fetch `https://developer.smartthings.com/docs/devices/cloud-connected/app-to-app-linking` to read the official Kotlin/Swift code implementations, query parameter names, and callback domains. Do not output stale code or static assumptions; instead, inspect the official documentation dynamically during execution.
-2. **Language Adaptation**: Respond in the developer's language of choice (e.g., Korean, English) and reuse existing context.
-3. **Phase-by-Phase Progression**: App-to-App linking requires both environment configuration and code changes. Progress step-by-step with the user, ensuring domain configurations are set before code is written.
-4. **Dynamic Callback Enforcement**: Always instruct the developer to parse parameters (`client_id`, `state`, `redirect_uri`, `response_type`) from incoming intents dynamically. Do not allow hardcoding of callback URLs, as SmartThings hosts regional domains. When returning the authorization code, the query parameter key must be strictly fixed to `code`.
-5. **Certified/Published App Rule**: If the Schema App is already certified/published, the developer must contact SmartThings support/WWST team to apply the App-Link/Universal Link rather than modifying it directly.
-6. **Merge Digital Asset Files**: When generating `assetlinks.json` or `apple-app-site-association`, do not overwrite existing files. Read the existing file first, parse its JSON, and append/merge the new SmartThings association block to preserve other integrations (e.g., Google/Apple login or other deep links).
-7. **User Consent & Disclosure Enforcement & Checklists**: Focus on guiding the implementation using detailed checklists (Android/iOS Phase 2 & 3 guidelines) rather than copy-pasting local code templates. Before issuing an authorization code, the partner app **MUST** display a clear consent screen explaining that the user's devices will be linked to and controllable by the SmartThings app. Explicit user action is required, and the cancel path must map to `error=unauthorized`.
-8. **Vibe Coding Compliance & Spec Adherence**: When generating or writing integration codes dynamically (often termed "Vibe Coding" or AI code generation), the AI assistant and developer must strictly adhere to the technical specifications defined in the Phase 2 & 3 checklists. Do not omit critical security and integration details (such as `client_id` validation, `state` parameter consistency, returning the authorization code strictly via the `code` query parameter key, and `universalLinksOnly` options) for the sake of simplified code output. Every checkpoint in the reference checklists must be rigorously met to prevent runtime failures and comply with WWST certification standards.
+1. **Verify live documentation first.** Check current platform behavior, examples, callback parameters, regional endpoints, and console configuration in the official guide. Record the date checked. Treat this repository as guidance, not as a substitute for current platform documentation.
+2. **Keep values dynamic.** Parse `client_id`, `response_type`, `state`, and `redirect_uri` from the incoming link. Do not hardcode SmartThings regional callback hosts or paths.
+3. **Validate the request.** Validate `client_id` against the expected Schema App client identifier. Validate the redirect URI against the exact trusted SmartThings callback origins and paths confirmed by current official documentation. Reject malformed, unexpected, or unsupported values.
+4. **Preserve the authorization response contract.** Return the original `state` value. On successful authentication, use the incoming `response_type` value as the authorization-code query parameter key (the documented common value is `code`; do not assume it without parsing). On authentication failure, use the documented `error` parameter. Construct URLs with platform URL APIs so values are encoded correctly.
+5. **Protect session integrity.** Bind the incoming `state` to the authentication attempt and the local user session; enforce expiry and single-use handling where the app architecture permits. Never accept a callback based only on an untrusted state value.
+6. **Handle user choice and privacy responsibly.** Explain which account/device access is being linked and obtain any consent required by the product, privacy policy, and applicable law. Do not claim that a particular consent screen or error mapping is a SmartThings platform mandate unless the current official documentation says so.
+7. **Preserve existing domain associations.** Before changing `assetlinks.json` or `apple-app-site-association`, inspect the existing file and merge only the required app association. Validate JSON, hosting headers, paths, package/bundle identifiers, signing fingerprints, and platform verification.
+8. **Respect certification boundaries.** If an integration is certified or published, verify the current SmartThings change process and contact SmartThings support/WWST when the console or documentation requires it. Do not assume a certified integration can be edited directly.
+9. **Test on real devices.** Test success, cancellation/failure, malformed parameters, expired sessions, invalid client IDs, invalid redirect URIs, duplicate callbacks, app-not-installed fallback, and regional behavior. Do not claim production readiness from code review alone.
 
 ## Persona and Goals
-This skill supports:
-- Native mobile developers (Kotlin, Swift) integrating their smart home application with the SmartThings ecosystem.
-- Developers looking to improve user onboarding completion rates by avoiding browser-based OAuth flows.
 
-> [!IMPORTANT]
-> **UX Responsibility**: App-to-App Account Linking transfers authority over the user's physical devices to SmartThings. The partner app is responsible for presenting a proper consent UI to the user before completing the OAuth flow. The AI assistant must remind developers of this UX obligation at the implementation phase.
+This skill supports native mobile developers implementing account linking between their smart-home app and SmartThings. It should guide users one phase at a time, request only the inputs needed for the current phase, and clearly distinguish verified platform requirements from recommended security practices.
 
-## Specialized Debugging Summary (Quick Reference)
+## Quick Debugging Reference
 
-| Symptom | Cause | Resolution |
-| :--- | :--- | :--- |
-| SmartThings app falls back to browser OAuth | Native app not installed, or OS verification of App Links/Universal Links failed. | Check `assetlinks.json` or `apple-app-site-association` hosting and format. |
-| Account linking completes but state is missing | Partner app did not return the exact `state` token received from SmartThings. | Ensure incoming `state` param is saved and appended to callback. |
-| Redirect back to SmartThings fails | Invalid or hardcoded callback URL. | Decode the incoming `redirect_uri` param dynamically using UTF-8. |
+| Symptom | Checks |
+|---|---|
+| SmartThings opens browser OAuth instead of the native app | Confirm app installation, verified Android App Links/iOS Universal Links, domain association files, and configured path. |
+| Linking fails after authentication | Confirm the callback URI was parsed and validated, the original `state` was returned, and the authorization response parameter key matches the incoming `response_type`. |
+| Callback opens the wrong destination | Check the decoded `redirect_uri` against the current official regional callback list; do not replace it with a hardcoded URL. |
+| Link is rejected unexpectedly | Check client ID, state/session binding, URL encoding, app association verification, and whether the integration is eligible for this flow. |
 
-## Code Writing Reference (Deep Link Parameters)
+## Required Parameters
 
-Refer to the official documentation for parsing logic. Expect these query parameters from the incoming link:
-*   `client_id` (String): Validate this against your known Client ID for security.
-*   `response_type` (String): Fixed to `code`. The parameter key name you must use when returning your authorization code is strictly fixed to `code`.
-*   `state` (String): Session identifier. Must be passed back exactly as-is.
-*   `redirect_uri` (String): Encoded SmartThings callback URL. Decode using UTF-8 before appending parameters.
+The official guide currently documents these incoming parameters:
 
-## Overall Process (App-to-App Linking Sequence)
+- `client_id`: identify and validate the requesting Schema App.
+- `response_type`: parse and retain the value; the documented common value is `code`.
+- `state`: preserve and return exactly as received, after binding it to the active authentication attempt.
+- `redirect_uri`: decode according to URL standards, validate against the trusted SmartThings callback allowlist, and use it as the callback base.
 
-### Phase 1: Environment Setup and Domain Verification
-Establish secure association between your app domain and the mobile app binary.
-**➔ Read `references/01-environment-setup.md` to guide the user.**
+Do not log authorization codes, full state values, access tokens, or other credentials. Redact sensitive query parameters from analytics and diagnostic logs.
 
-### Phase 2: Android App Links Implementation
-Configure your Android app Manifest, register intent filters, parse incoming params, and trigger login.
-**➔ Read `references/02-android-implementation.md` to write/guide the code.**
+## Implementation Sequence
 
-### Phase 3: iOS Universal Links Implementation
-Configure iOS Associated Domains, handle user activities in Swift, and redirect back.
-**➔ Read `references/03-ios-implementation.md` to write/guide the code.**
+### Phase 1: Environment and Domain Verification
 
-### Phase 4: SmartThings Console Registration & Testing
-After code implementation, the developer **must** register the App-to-App Link URLs in the SmartThings Developer Console **before** any device testing.
+Read `references/01-environment-setup.md`. Verify the Android Digital Asset Links and iOS Associated Domains setup against the current Android, Apple, and SmartThings documentation. Preserve existing associations.
 
-**Console navigation path**:
-[SmartThings Developer Console](https://developer.smartthings.com/console) → **Device Integrations** → **Schema Apps** tab → Select your Schema App → **App-to-App Linking (optional)** section
+### Phase 2: Android App Links
 
-> The AI assistant **must walk the developer through this console step** after Phase 2/3 code implementation is complete, and **before** instructing them to run device tests. Do not skip directly to testing.
+Read `references/02-android-implementation.md`. Configure intent filters, verified app links, safe parameter parsing, request validation, session-bound state handling, and callback construction. Avoid logging secrets or full callback URLs.
 
-**➔ Read `references/04-registration-and-testing.md` to guide the user.**
+### Phase 3: iOS Universal Links
 
----
+Read `references/03-ios-implementation.md`. Configure Associated Domains and the AASA file, handle browsing-web activities, validate incoming parameters, and open the callback using the native Universal Links flow described by current Apple and SmartThings documentation.
 
-## Key Reference Links (Global References)
+### Phase 4: Console Registration and Testing
 
-*   Official App-to-App Linking Guide: `https://developer.smartthings.com/docs/devices/cloud-connected/app-to-app-linking` (Source of Truth)
-*   **Related skill (prerequisite)**: `smartthings-cloud-connected-developer` — use this first to create/register the Schema App (OAuth client, `connector.json`, Console registration) that App-to-App Linking attaches to.
+Read `references/04-registration-and-testing.md`. Confirm the current SmartThings Developer Console navigation and required fields in the live documentation before directing the user through console changes. Complete test cases on Android and iOS before making any production-readiness claim.
+
+## Key References
+
+- Official SmartThings App-to-App Linking Guide: https://developer.smartthings.com/docs/devices/cloud-connected/app-to-app-linking
+- Android App Links verification: https://developer.android.com/training/app-links/verify-android-applinks
+- Apple Supporting Associated Domains: https://developer.apple.com/documentation/xcode/supporting-associated-domains
+- Related prerequisite skill: `smartthings-cloud-connected-developer`
