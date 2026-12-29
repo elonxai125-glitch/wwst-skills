@@ -167,7 +167,7 @@ If you find a bug, have a suggestion for improvement, or encounter issues while 
 
 ## 🔐 Issue Dispatch Workflow
 
-The optional issue dispatch workflow forwards selected issue and comment data to a configured external HTTPS endpoint. Review the [workflow security and configuration guide](docs/issue-dispatch-workflow.md) before enabling it or changing its secrets and payload contract.
+The optional issue dispatch workflow forwards selected issue and comment data to a configured external HTTPS endpoint. Review the [workflow security and configuration guide](docs/issue-event-dispatch.md) before enabling it or changing its secrets and payload contract.
 
 ## 📁 Project Structure
 
@@ -175,7 +175,7 @@ The optional issue dispatch workflow forwards selected issue and comment data to
 wwst-skills/
 ├── README.md
 ├── docs/
-│   └── issue-dispatch-workflow.md
+│   └── issue-event-dispatch.md
 ├── .github/
 │   └── workflows/
 │       └── dispatch.yml
